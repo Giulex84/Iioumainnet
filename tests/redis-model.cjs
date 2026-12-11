@@ -12,6 +12,7 @@ class RedisModel {
   if(op==='EXPIRE')return this.db[key]?1:0;
   if(op==='TTL')return 60;
   if(op==='GET'){const e=this.db[key];if(e&&e.kind!=='string')throw Error('WRONGTYPE');return e?e.value:null;}
+  if(op==='MGET')return [key,...args].map(k=>this.db[k]?.kind==='string'?this.get(k):null);
   if(op==='SET'){if(args.includes('NX')&&this.db[key])return null;this.string(key,args[0]);return 'OK';}
   if(op==='SADD'){const e=this.db[key]||={kind:'set',value:{}};if(e.kind!=='set')throw Error('WRONGTYPE');let n=0;for(const x of args){if(!e.value[x])n++;e.value[x]=true;}return n;}
   if(op==='SMEMBERS')return this.members(key);
