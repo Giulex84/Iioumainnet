@@ -106,7 +106,7 @@ Domain ownership is validated through the Mainnet `validation-key.txt`. Do not r
 
 ## Minimal analytics release
 
-New analytics collect successful Mainnet Pi logins, distinct daily accounts and returning accounts only. Other analytics events are ignored without storage writes. Legacy data is preserved; missing historical return counts are not reconstructed. Reports distinguish login-only collection from older activity counters. Payment receipts and gameplay persistence are unchanged.
+Attendance analytics collect successful Mainnet Pi logins, distinct daily accounts and returning accounts. The owner dashboard also shows up to eight UTC weeks of aggregate created and accepted requests, including individual group shares and recurring requests. Counts use the existing save operation, do not backfill history and are not a conversion rate. Weekly totals expire after 120 days and store no user or agreement IDs, amounts, notes or payment data. Legacy data is preserved; missing historical return counts are not reconstructed. Reports distinguish login-only collection from older activity counters. Payment receipts and gameplay persistence are unchanged.
 
 
 ## Expense entry alignment · 18 November 2026

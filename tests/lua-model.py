@@ -63,7 +63,16 @@ function redis.call(cmd,key,...)
   if entry and entry.kind~='string' then error('WRONGTYPE') end
   return entry and entry.value or false
  end
- if cmd=='SET' then db[key]={kind='string',value=args[1]};return 'OK' end
+ if cmd=='SET' then
+  if args[2]=='NX' and entry then return false end
+  db[key]={kind='string',value=args[1]};return 'OK'
+ end
+ if cmd=='INCR' then
+  local value=entry and entry.kind=='string' and tonumber(entry.value) or (not entry and 0)
+  if not value or math.floor(value)~=value then error('WRONGTYPE') end
+  value=value+1;db[key]={kind='string',value=tostring(value)};return value
+ end
+ if cmd=='EXPIRE' then return entry and 1 or 0 end
  if cmd=='SADD' or cmd=='SREM' then
   if entry and entry.kind~='set' then error('WRONGTYPE') end
   if not entry then
@@ -84,6 +93,11 @@ function redis.call(cmd,key,...)
   return changed
  end
  error('Unsupported model command '..cmd)
+end
+function redis.pcall(...)
+ local ok,result=pcall(redis.call,...)
+ if ok then return result end
+ return {err=result}
 end
 '''
 source = "local db=" + literal(data["db"]) + "\nlocal KEYS=" + literal(data["keys"]) + "\nlocal ARGV=" + literal(data["args"]) + "\n" + model

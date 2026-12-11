@@ -102,3 +102,86 @@ test('an expired lock owner cannot commit or delete a newer owner lock',()=>isol
   assert.equal(db.get(sourceKey),raw);
   assert.equal(db.get('iiou-mainnet:lock:iou:source'),'new-owner');
 }));
+
+test('weekly request counters use the existing save, count transitions once and preserve partial coverage',()=>isolated(async(db,store)=>{
+  const timestamp=new Date();
+  const day=new Date(timestamp);
+  day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7);
+  const week=day.toISOString().slice(0,10),prefix='iiou-mainnet:metrics:request-week-v1:';
+  assert.deepEqual(await store.getRequestWeeks(timestamp),{startedAt:null,weeks:[]});
+  const request=fixture({status:'proposed'});
+  const calls=db.calls.length;
+  await store.saveIou(request);
+  assert.deepEqual(db.calls.slice(calls).map(c=>c[0]),['EVAL']);
+  assert.equal(db.get(prefix+week+':created'),'1');
+  const start=db.get(prefix+'start');
+  const copy=await store.getIou('source'),stale=await store.getIou('source');
+  for(const entry of [copy,stale]){
+    entry.status='accepted';
+    entry.history.push({type:'accept',at:timestamp.toISOString()});
+  }
+  await store.saveIou(copy);
+  await assert.rejects(store.saveIou(stale),e=>e.status===409);
+  assert.equal(db.get(prefix+week+':accepted'),'1');
+  assert.equal(db.get(prefix+'start'),start);
+  const accepted=await store.getIou('source');
+  accepted.status='payment_claimed';await store.saveIou(accepted);
+  const rejected=await store.getIou('source');
+  rejected.status='accepted';rejected.history.push({type:'reject_payment_claim'});await store.saveIou(rejected);
+  const report=await store.getRequestWeeks(new Date(Date.now()+14*86400000));
+  assert.deepEqual(report.weeks.map(x=>[x.created,x.accepted,x.partial]),[[0,0,true],[0,0,false],[1,1,true]]);
+  assert.equal(report.weeks[2].week,week);
+}));
+
+test('metrics failure never blocks the request write',()=>isolated(async(db,store)=>{
+  const d=new Date();d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
+  const key='iiou-mainnet:metrics:request-week-v1:'+d.toISOString().slice(0,10)+':created';
+  await db.command(['SADD',key,'wrong-type']);
+  await store.saveIou(fixture({status:'proposed'}));
+  assert.equal(JSON.parse(db.get(sourceKey)).status,'proposed');
+  assert.deepEqual(db.members(key),['wrong-type']);
+}));
+
+test('authorized acceptance counts once under the production action lock',()=>isolated(async(db,store)=>{
+  await store.saveIou(fixture({status:'proposed'}));
+  piIdentity();
+  const {default:handler}=await import('../api/iou-action.js');
+  const req={method:'POST',body:{id:'source',action:'accept'},headers:{authorization:'Bearer dummy'}};
+  const first=response(),second=response();
+  await handler(req,first);
+  await handler(req,second);
+  assert.equal(first.statusCode,200);
+  assert.equal(second.statusCode,409);
+  const {weeks:[current]}=await store.getRequestWeeks();
+  assert.equal(current.created,1);
+  assert.equal(current.accepted,1);
+}));
+
+test('weekly report reads real Redis and remains owner-only', {skip:!process.env.REDIS_TEST_SERVER}, async()=>{
+  const {startRedis}=require('./redis-helper.cjs'),redis=await startRedis(),prior=global.fetch;
+  try{
+    let username='TestOwner';
+    process.env.IIOU_ADMIN_USERNAME='TestOwner';
+    global.fetch=async(url,options)=>String(url)==='https://api.minepi.com/v2/me'
+      ? {ok:true,json:async()=>({uid:'test-account',username})}:redis.fetch(url,options);
+    const store=await getStore();
+    await store.saveIou(fixture({status:'proposed'}));
+    const iou=await store.getIou('source');
+    iou.status='accepted';iou.history.push({type:'accept',at:new Date().toISOString()});
+    await store.saveIou(iou);
+    const {default:handler}=await import('../api/metrics.js');
+    const req={method:'GET',query:{days:7},headers:{authorization:'Bearer dummy'}};
+    const owner=response();await handler(req,owner);
+    assert.equal(owner.statusCode,200);
+    assert.equal(owner.data.rows.length,7);
+    const [week]=owner.data.requests.weeks;
+    assert.deepEqual(Object.keys(week).sort(),['accepted','created','partial','week']);
+    assert.equal(week.created,1);
+    assert.equal(week.accepted,1);
+    assert((await redis.command(['TTL','iiou-mainnet:metrics:request-week-v1:'+week.week+':created']))>0);
+    username='NotOwner';
+    const outsider=response();await handler(req,outsider);
+    assert.equal(outsider.statusCode,403);
+    assert.equal(outsider.data.requests,undefined);
+  }finally{global.fetch=prior;delete process.env.IIOU_ADMIN_USERNAME;await redis.stop();}
+});
