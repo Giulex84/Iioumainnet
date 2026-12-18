@@ -64,7 +64,7 @@ Wallet seeds/passphrases must never be committed to source control. The current 
 
 ## Private aggregate telemetry
 
-`/admin.html` is restricted server-side to the configured `IIOU_ADMIN_USERNAME` (default `Giulex84`). It reports daily pseudonymous users, successful logins and accounts observed on an earlier UTC day. It also shows weekly aggregate counts of created and accepted requests, as described below. Older operational-event counters may exist in historical data. Raw Pi UIDs, IOU notes, counterparties and amounts are not displayed or stored in telemetry.
+The metrics API behind `/admin.html` restricts access server-side to the configured `IIOU_ADMIN_USERNAME` (default `Giulex84`). The dashboard reports daily pseudonymous users, successful logins and accounts observed on an earlier UTC day. It also shows weekly aggregate counts of created and accepted requests, as described below. Older operational-event counters may exist in historical data. Raw Pi UIDs, IOU notes, counterparties and amounts are not displayed or stored in telemetry.
 
 ## IIOU 2.0 agreements
 
