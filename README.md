@@ -4,7 +4,7 @@
 
 [Privacy Policy](privacy.html) · [Terms of Service](terms.html)
 
-The privacy notice covers participant-only IOU records and sign-in metrics. The terms distinguish recording a settlement from confirming a blockchain transfer.
+The privacy notice covers participant-only IOU records, sign-in metrics and weekly aggregate request counts. The terms distinguish recording a settlement from confirming a blockchain transfer.
 
 
 Production/Mainnet codebase for IIOU — a private, non-custodial personal IOU ledger for Pi Pioneers.
@@ -64,7 +64,7 @@ Wallet seeds/passphrases must never be committed to source control. The current 
 
 ## Private aggregate telemetry
 
-`/admin.html` is restricted server-side to the configured `IIOU_ADMIN_USERNAME` (default `Giulex84`). It reports daily pseudonymous users, successful logins and accounts observed on an earlier UTC day. Older operational-event counters may exist in historical data. Raw Pi UIDs, IOU notes, counterparties and amounts are not displayed or stored in telemetry.
+`/admin.html` is restricted server-side to the configured `IIOU_ADMIN_USERNAME` (default `Giulex84`). It reports daily pseudonymous users, successful logins and accounts observed on an earlier UTC day. It also shows weekly aggregate counts of created and accepted requests, as described below. Older operational-event counters may exist in historical data. Raw Pi UIDs, IOU notes, counterparties and amounts are not displayed or stored in telemetry.
 
 ## IIOU 2.0 agreements
 
