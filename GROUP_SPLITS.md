@@ -8,4 +8,4 @@ The returned total is informational and is calculated from the submitted shares.
 
 Agreement links use `/details.html?id=<agreement-id>`. Links contain no token or secret and do not bypass Pi authentication. The server returns the record only when the authenticated Pioneer is the creator or counterparty.
 
-Mainnet exposes `POST /api/splits` with server-side Pi identity verification, validation, duplicate-participant rejection, rate limiting and existing metric hooks. Current analytics collect successful logins only; the split hook does not add analytics events.
+Mainnet exposes `POST /api/splits` with server-side Pi identity verification, validation, duplicate-participant rejection, rate limiting and existing metric hooks. Each saved share counts as one created request in the owner-only weekly totals, and its later acceptance counts in the week it happens. These totals have no historical backfill and do not measure conversion.
