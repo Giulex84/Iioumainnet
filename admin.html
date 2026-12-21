@@ -255,12 +255,19 @@
 <section class="panel"><div id="gate"><button id="login" class="action">VERIFICA CON PI</button><div id="gateStatus" class="status">Accesso riservato al proprietario.</div></div>
 <div id="dashboard" class="hidden"><div class="toolbar"><select id="days" aria-label="Periodo del rapporto"><option value="7">Ultimi 7 giorni</option><option value="30" selected>Ultimi 30 giorni</option><option value="90">Ultimi 90 giorni</option></select><button id="refresh">Aggiorna</button></div>
 <div class="cards"><div class="metric">ACCESSI PI RIUSCITI<b id="logins">0</b></div><div class="metric">UTENTI GIORNALIERI · SOMMA<b id="unique">0</b></div><div class="metric">RITORNI GIORNALIERI · SOMMA<b id="returningUsers">0</b></div></div>
+<h2>Richieste per settimana</h2>
+<p class="note">Ultime 8 settimane UTC, da lunedì a domenica. Ogni quota di gruppo conta come una richiesta; sono inclusi i rinnovi automatici. Le accettazioni possono riferirsi a richieste di settimane precedenti: non sono un tasso di conversione.</p>
+<p id="weeklyStatus" class="status"></p>
+<div class="table-wrap"><table aria-label="Richieste settimanali"><thead><tr><th>Da lunedì UTC</th><th>Create</th><th>Accettate</th><th>Copertura</th></tr></thead><tbody id="weeklyRows"></tbody></table></div>
 <div class="table-wrap"><table><thead><tr><th>Giorno UTC</th><th>Utenti</th><th>Di ritorno</th><th>Accessi</th><th>Note</th></tr></thead><tbody id="rows"></tbody></table></div><div id="reportStatus" class="status" aria-live="polite"></div></div>
 <p class="note">Gli utenti giornalieri e i ritorni sono sommati per giorno, non sono persone distinte nel periodo. Un ritorno è un account già osservato in un giorno UTC precedente, entro la conservazione di 400 giorni. I dati storici possono includere attività diverse dal login e un conteggio utenti approssimativo. — significa dato non disponibile. La giornata di passaggio alla nuova raccolta ha conteggi utenti parziali. Le metriche non certificano l'idoneità Pi Ad Network.</p>
 </section></main><script>
 const $=id=>document.getElementById(id);let accessToken=null,reportSequence=0;
 async function loadReport(){if(!accessToken)return;const sequence=++reportSequence;$('reportStatus').textContent='Caricamento…';try{
 const response=await fetch('/api/metrics?days='+encodeURIComponent($('days').value),{headers:{Authorization:'Bearer '+accessToken},cache:'no-store'}),data=await response.json();if(sequence!==reportSequence)return;if(!response.ok)throw Error(data.error||'Accesso non autorizzato o servizio non disponibile');
+const requests=data.requests,weeks=Array.isArray(requests?.weeks)?requests.weeks:[];
+$('weeklyStatus').textContent=!requests?'Conteggio settimanale non disponibile.':!requests.startedAt?'In attesa della prima richiesta creata o accettata. Lo storico precedente non è incluso.':'Raccolta dal '+requests.startedAt.slice(0,10)+' UTC. Lo storico precedente non è incluso.';
+$('weeklyRows').replaceChildren(...weeks.map(week=>{const tr=document.createElement('tr');[week.week,week.created,week.accepted,week.partial?'Parziale':'Completa'].forEach((value,i)=>{const td=document.createElement('td');td.textContent=String(value);td.dataset.label=['Da lunedì UTC','Create','Accettate','Copertura'][i];tr.appendChild(td)});return tr}));
 const totals={logins:0,unique:0,returningUsers:0};let unavailable=false;
 $('rows').replaceChildren(...data.rows.map(row=>{const tr=document.createElement('tr'),events=row.events||{},users=Number(row.uniqueUsers)||0,logins=Number(events.login)||0,ret=row.returningUsers==null?null:Number(row.returningUsers)||0;totals.logins+=logins;totals.unique+=users;if(ret===null)unavailable=true;else totals.returningUsers+=ret;
 const notes=[];if(row.dataPartial)notes.push('Dati parziali: disservizio Upstash del 20 ottobre');if(row.transitionDay)notes.push('Passaggio alla raccolta login: utenti parziali');if(row.tracking==='legacy-activity')notes.push('Storico attività');

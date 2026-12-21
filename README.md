@@ -4,7 +4,7 @@
 
 [Privacy Policy](privacy.html) · [Terms of Service](terms.html)
 
-The privacy notice covers participant-only IOU records and sign-in metrics. The terms distinguish recording a settlement from confirming a blockchain transfer.
+The privacy notice covers participant-only IOU records, sign-in metrics and weekly aggregate request counts. The terms distinguish recording a settlement from confirming a blockchain transfer.
 
 
 Production/Mainnet codebase for IIOU — a private, non-custodial personal IOU ledger for Pi Pioneers.
@@ -64,7 +64,7 @@ Wallet seeds/passphrases must never be committed to source control. The current 
 
 ## Private aggregate telemetry
 
-`/admin.html` is restricted server-side to the configured `IIOU_ADMIN_USERNAME` (default `Giulex84`). It reports daily pseudonymous users, successful logins and accounts observed on an earlier UTC day. Older operational-event counters may exist in historical data. Raw Pi UIDs, IOU notes, counterparties and amounts are not displayed or stored in telemetry.
+The metrics API behind `/admin.html` restricts access server-side to the configured `IIOU_ADMIN_USERNAME` (default `Giulex84`). The dashboard reports daily pseudonymous users, successful logins and accounts observed on an earlier UTC day. It also shows weekly aggregate counts of created and accepted requests, as described below. Older operational-event counters may exist in historical data. Raw Pi UIDs, IOU notes, counterparties and amounts are not displayed or stored in telemetry.
 
 ## IIOU 2.0 agreements
 
@@ -106,7 +106,7 @@ Domain ownership is validated through the Mainnet `validation-key.txt`. Do not r
 
 ## Minimal analytics release
 
-New analytics collect successful Mainnet Pi logins, distinct daily accounts and returning accounts only. Other analytics events are ignored without storage writes. Legacy data is preserved; missing historical return counts are not reconstructed. Reports distinguish login-only collection from older activity counters. Payment receipts and gameplay persistence are unchanged.
+Attendance analytics collect successful Mainnet Pi logins, distinct daily accounts and returning accounts. The owner dashboard also shows up to eight UTC weeks of aggregate created and accepted requests, including individual group shares and recurring requests. Counts use the existing save operation, do not backfill history and are not a conversion rate. Weekly totals expire after 120 days and store no user or agreement IDs, amounts, notes or payment data. Legacy data is preserved; missing historical return counts are not reconstructed. Reports distinguish login-only collection from older activity counters. Payment receipts and gameplay persistence are unchanged.
 
 
 ## Expense entry alignment · 18 November 2026
