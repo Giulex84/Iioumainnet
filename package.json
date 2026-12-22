@@ -1,13 +1,13 @@
 {
   "name": "iiou-mainnet",
-  "version": "2.2.2",
+  "version": "2.3.0",
   "private": true,
   "engines": {
     "node": "22.x"
   },
   "scripts": {
-    "test": "node --test tests/notifications.test.cjs tests/persistence.test.cjs tests/localization.test.cjs tests/split-entry.test.cjs && node tests/check-admin.cjs && node tests/check-attendance.cjs",
+    "test": "node --test tests/notifications.test.cjs tests/persistence.test.cjs tests/localization.test.cjs tests/split-entry.test.cjs tests/midpoint.test.cjs && node tests/check-admin.cjs && node tests/check-attendance.cjs",
     "build:locales": "node scripts/build-locales.cjs",
-    "test:release": "node --test tests/notifications.test.cjs tests/persistence.test.cjs tests/localization.test.cjs tests/split-entry.test.cjs tests/payments.test.cjs tests/support-ui.test.cjs"
+    "test:release": "node --test tests/notifications.test.cjs tests/persistence.test.cjs tests/localization.test.cjs tests/split-entry.test.cjs tests/payments.test.cjs tests/support-ui.test.cjs tests/midpoint.test.cjs"
   }
 }

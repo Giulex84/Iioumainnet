@@ -38,7 +38,7 @@
       <a href="/">← Back to IIOU</a>
       <div class="card">
         <h1>Privacy Policy</h1>
-        <p>Last updated: 14 November 2026</p>
+        <p>Last updated: 22 December 2026</p>
         <p>
           IIOU is a personal IOU record-keeping application for Pi Network
           users. We collect only the data needed to provide shared IOU records,
@@ -51,7 +51,7 @@
           IOUs, we store participant usernames, internal Pi user IDs when
           available, amounts, notes, due dates, status changes, settlement
           timestamps, recurrence settings, suggested installment plans,
-          reminders, shared activity notes and partial-settlement records.
+          reminder consent and history, dispute reasons, shared activity notes and partial-settlement records. We do not access address books.
         </p>
         <h2>Authentication</h2>
         <p>
@@ -63,7 +63,7 @@
         <p>
           Product records are stored in persistent backend storage and are
           namespaced for the IIOU Mainnet application. Access to an IOU is
-          limited to its participants as verified server-side.
+          limited to the creator and invited participant, verified server-side by Pi identity. Recipients cannot see other shares, their amounts or group totals. Creators can reuse previously invited usernames; operation receipts are scoped to the creator for duplicate prevention.
         </p>
         <h2>Payments and custody</h2>
         <p>
@@ -96,7 +96,7 @@
           providers required to operate the app, such as hosting, storage and Pi
           Network platform infrastructure, or when legally required.
         </p>
-        <h2>Optional Pi notifications</h2><p>You can enable or disable agreement notifications inside IIOU. Enabling requests the Pi in_app_notifications permission. We store your preference against your app-specific Pi user ID and send only generic agreement update messages, with a link to the private agreement. Amounts, participant names and notes are not included in notification text. Pi delivers notifications through its Notification Center subject to your consent and Pi settings. Short-lived delivery deduplication records expire after seven days; daily limit records expire after 24 hours. Disabling notifications stops future sends from IIOU; notifications already delivered may remain in Pi.</p><h2>Contact</h2>
+        <h2>Optional Pi notifications</h2><p>You can enable or disable agreement notifications inside IIOU. Enabling requests the Pi in_app_notifications permission. We store your preference against your app-specific Pi user ID and send only generic agreement update messages, with a link to the private agreement. Amounts, participant names and notes are not included in notification text. Explicit reminders are private timeline events requiring current bilateral agreement, and do not send a Pi notification. Other generic agreement updates use existing opt-in notifications. Pi delivers notifications through its Notification Center subject to your consent and Pi settings. Short-lived delivery deduplication records expire after seven days; daily limit records expire after 24 hours. Disabling notifications stops future sends from IIOU; notifications already delivered may remain in Pi.</p><h2>Contact</h2>
         <p>
           For privacy questions, use the contact information published in the Pi
           Developer Portal listing for IIOU.

@@ -15,7 +15,7 @@ Production/Mainnet codebase for IIOU — a private, non-custodial personal IOU l
 - Production source baseline: `76b8d52bae67bb6ad679dacb7927748b3cd1a3f6`; Vercel production was READY at verification. This establishes build/source mapping, not authenticated end-to-end functionality.
 - User-supplied Developer Portal screenshots: Mainnet Ecosystem Listing In Review; version 1.0.0; logo update pending; PiNet Active; outgoing and multisig connections shown as None. Current wallet-application detail has not been independently acquired.
 - Auction domain: iou.pi — Claim Pending in supplied screenshots. Web URL ownership verification and PiNet activation do not establish auction-domain claim approval.
-- No reviewer correction request or rejection reason has been acquired. Pending status alone does not identify a technical blocker.
+- Pi Next midpoint feedback received on 22 December 2026; the four recommendations are tracked in GROUP_SPLITS.md. This feedback is not a Mainnet listing rejection.
 - December 19, 2026 is a community-reported planning target, not an officially verified deadline.
 - Portal updates require the owner's specific approval. Preserve pending requests; do not cancel them solely to equalize version labels.
 
@@ -68,7 +68,7 @@ The metrics API behind `/admin.html` restricts access server-side to the configu
 
 ## IIOU 2.0 agreements
 
-Agreements may be one-time, weekly or monthly and may include a suggested installment plan. A recurring cycle is generated only after both participants complete the current settlement confirmation. Participants can record confirmed partial payments and send a private reminder at most once every 72 hours. IIOU records shared confirmations; it does not custody funds, execute peer-to-peer transfers or guarantee repayment.
+Agreements may be one-time, weekly or monthly and may include a suggested installment plan. A recurring cycle is generated only after both participants complete the current settlement confirmation. Participants can record confirmed partial payments and record a private reminder at most once every 72 hours only after both participants explicitly consent. Consent is revocable; no Pi notification is dispatched for explicit reminders. IIOU records shared confirmations; it does not custody funds, execute peer-to-peer transfers or guarantee repayment.
 
 ## Shared requests and group splits
 
@@ -106,7 +106,7 @@ Domain ownership is validated through the Mainnet `validation-key.txt`. Do not r
 
 ## Minimal analytics release
 
-Attendance analytics collect successful Mainnet Pi logins, distinct daily accounts and returning accounts. The owner dashboard also shows up to eight UTC weeks of aggregate created and accepted requests, including individual group shares and recurring requests. Counts use the existing save operation, do not backfill history and are not a conversion rate. Weekly totals expire after 120 days and store no user or agreement IDs, amounts, notes or payment data. Legacy data is preserved; missing historical return counts are not reconstructed. Reports distinguish login-only collection from older activity counters. Payment receipts and gameplay persistence are unchanged.
+Attendance analytics collect successful Mainnet Pi logins, distinct daily accounts and returning accounts. The owner dashboard also shows up to eight UTC weeks of aggregate created and accepted requests, including individual group shares and recurring requests; dispute-to-acceptance counts once. Counts use the existing save operation and the atomic group-share batch, do not backfill history and are not a conversion rate. Weekly totals expire after 120 days and store no user or agreement IDs, amounts, notes or payment data. Legacy data is preserved; missing historical return counts are not reconstructed. Reports distinguish login-only collection from older activity counters. Payment receipts and gameplay persistence are unchanged.
 
 
 ## Expense entry alignment · 18 November 2026
@@ -120,3 +120,7 @@ The dashboard highlights Split expense. An example is available before sign-in. 
 The amount-to-collect field now includes a 30 Pi / three-person example that explicitly excludes the creator's share. The equal-share calculator identifies usernames that are too short/long, use invalid characters, duplicate another participant or match the signed-in user. A calculation summary displays the number of private shares and exact total to collect. Changing calculator inputs clears unchanged generated rows; manual edits are preserved and hide the generated summary. Form reset clears the summary and validation message.
 
 New guidance, errors and summaries use the existing eight-language catalog. Pi amounts, seven-decimal remainder allocation, agreement persistence, participant access rules and support-payment behavior are unchanged. Native date-picker buttons follow the device/browser language. Automated tests cover these UI states, translations and the existing persistence/payment paths; a fresh two-person Pi Browser demonstration remains a separate live check.
+
+## Pi Next midpoint candidate — Mainnet
+
+See [group workflow](GROUP_SPLITS.md) for all four review points and a synthetic Testnet demonstration. Mainnet Pi authentication, existing payment recovery, owner-only attendance and request counters remain separate from this workflow. Actual signed-in Pi Browser verification is still required; isolated test success is not a formal compliance approval.
