@@ -1,4 +1,5 @@
 import { notifyAgreement } from '../lib/notifications.js';
+import { participant, isCreator, isCounterparty, isDebtor, isCreditor, publicSplit } from '../lib/agreement-access.js';
 import { randomUUID } from 'node:crypto';
 import { verifyPiUser, apiError } from '../lib/pi.js';
 import { safeRecordMetric } from '../lib/metrics.js';
@@ -6,12 +7,12 @@ import { rememberUser, claimPendingIous, getUserByUsername, saveIou, listIousFor
 
 const same=(a,b)=>String(a||'').toLowerCase()===String(b||'').toLowerCase();
 const roundPi=value=>Math.round(Number(value)*1e7)/1e7;
-export function publicIou(iou,user){const amCreator=iou.creatorUid===user.uid;const amCounterparty=iou.counterpartyUid===user.uid||same(iou.counterpartyUsername,user.username);const partials=Array.isArray(iou.partialPayments)?iou.partialPayments:[];const paidAmount=roundPi(partials.filter(p=>p.status==='confirmed').reduce((sum,p)=>sum+Number(p.amount||0),0));return{id:iou.id,amount:iou.amount,currency:'Pi',note:iou.note,dueDate:iou.dueDate,status:iou.status,creatorUsername:iou.creatorUsername,counterpartyUsername:iou.counterpartyUsername,debtorUsername:iou.debtorUsername,creditorUsername:iou.creditorUsername,createdAt:iou.createdAt,updatedAt:iou.updatedAt,settlementClaimedAt:iou.settlementClaimedAt||null,settledAt:iou.settledAt||null,closedAt:iou.closedAt||null,paidAmount,remainingAmount:iou.status==='settled'?0:roundPi(Math.max(0,Number(iou.amount)-paidAmount)),recurrence:iou.recurrence||{frequency:'none'},installmentPlan:iou.installmentPlan||null,split:iou.split||null,reminderCount:Array.isArray(iou.reminders)?iou.reminders.length:0,lastReminderAt:iou.reminders?.at(-1)?.at||null,role:same(iou.debtorUsername,user.username)?'debtor':'creditor',canRespond:amCounterparty&&iou.status==='proposed',canCancel:amCreator&&iou.status==='proposed',canClaimPaid:same(iou.debtorUsername,user.username)&&iou.status==='accepted',canConfirmPaid:same(iou.creditorUsername,user.username)&&iou.status==='payment_claimed'} }
+export function publicIou(iou,user){const amCreator=isCreator(iou,user);const amCounterparty=isCounterparty(iou,user);const partials=Array.isArray(iou.partialPayments)?iou.partialPayments:[];const paidAmount=roundPi(partials.filter(p=>p.status==='confirmed').reduce((sum,p)=>sum+Number(p.amount||0),0));return{id:iou.id,amount:iou.amount,currency:'Pi',note:iou.note,dueDate:iou.dueDate,status:iou.status,creatorUsername:iou.creatorUsername,counterpartyUsername:iou.counterpartyUsername,debtorUsername:iou.debtorUsername,creditorUsername:iou.creditorUsername,createdAt:iou.createdAt,updatedAt:iou.updatedAt,settlementClaimedAt:iou.settlementClaimedAt||null,settledAt:iou.settledAt||null,closedAt:iou.closedAt||null,paidAmount,remainingAmount:iou.status==='settled'?0:roundPi(Math.max(0,Number(iou.amount)-paidAmount)),recurrence:iou.recurrence||{frequency:'none'},installmentPlan:iou.installmentPlan||null,split:publicSplit(iou,user),reminderCount:Array.isArray(iou.reminders)?iou.reminders.length:0,lastReminderAt:iou.reminders?.at(-1)?.at||null,role:isDebtor(iou,user)?'debtor':'creditor',canRespond:amCounterparty&&['proposed','disputed'].includes(iou.status),canCancel:amCreator&&['proposed','disputed'].includes(iou.status),canClaimPaid:isDebtor(iou,user)&&iou.status==='accepted'&&!partials.some(p=>p.status==='claimed'),canConfirmPaid:isCreditor(iou,user)&&iou.status==='payment_claimed'} }
 
 export default async function handler(req,res){
   try{
     const user=await verifyPiUser(req);await rememberUser(user);await claimPendingIous(user);
-    if(req.method==='GET'){const items=await listIousFor(user.uid);return res.status(200).json({success:true,ious:items.map(i=>publicIou(i,user))});}
+    if(req.method==='GET'){const items=await listIousFor(user.uid);return res.status(200).json({success:true,ious:items.filter(i=>participant(i,user)).map(i=>publicIou(i,user))});}
     if(req.method==='POST'){
       await enforceRateLimit(user.uid,'iou-create',12,60);
       const{counterpartyUsername,amount,note,dueDate,direction,recurrenceFrequency,installments}=req.body||{};

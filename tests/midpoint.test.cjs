@@ -1,0 +1,82 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {RedisModel}=require('./redis-model.cjs');
+process.env.UPSTASH_REDIS_REST_URL='https://redis.test.invalid';
+process.env.UPSTASH_REDIS_REST_TOKEN='dummy-test-token';
+delete process.env.PI_API_KEY;
+const identity={Alice:{uid:'alice',username:'Alice'},Bob:{uid:'bob',username:'Bob'},Carol:{uid:'carol',username:'Carol'},Diana:{uid:'diana',username:'Diana'},Eve:{uid:'eve',username:'Eve'},Impostor:{uid:'eve',username:'Bob'}};
+async function isolated(fn){const db=new RedisModel(),restore=db.install(),redisFetch=global.fetch;global.fetch=async(url,opt)=>String(url)==='https://api.minepi.com/v2/me'?{ok:true,json:async()=>identity[opt.headers.Authorization.slice(7)]}:redisFetch(url,opt);try{const store=await import('../lib/store.js');for(const u of Object.values(identity).slice(0,5))await store.rememberUser(u);await fn(db,store)}finally{restore()}}
+async function invoke(path,who,body={},method='POST',query={}){const {default:h}=await import('../api/'+path+'.js');const r={statusCode:200,setHeader(){},status(n){this.statusCode=n;return this},json(d){this.data=d;return this}};await h({method,body,query,headers:{authorization:'Bearer '+who}},r);return r;}
+const request={title:'Bills',equalTotal:'10.0000000',participants:[{username:'Bob'},{username:'Carol'},{username:'Diana'}],dueDate:'2027-01-31',frequency:'monthly',operationId:'fixture-group-operation-1'};
+test('exact split, private receipt, retries and reuse',()=>isolated(async(db)=>{
+ const r=await invoke('splits','Alice',request);assert.equal(r.statusCode,201,JSON.stringify(r.data));assert.deepEqual(r.data.ious.map(x=>x.amount),[3.3333334,3.3333333,3.3333333]);assert.equal(r.data.ious.reduce((n,x)=>n+Math.round(x.amount*1e7),0),100000000);
+ const retry=await invoke('splits','Alice',request);assert.deepEqual(retry.data,r.data);
+ assert.equal((await invoke('splits','Alice',{...request,title:'Different'})).statusCode,409);
+ const id=r.data.ious[0].id;
+ for(const who of ['Eve','Carol','Impostor'])assert.equal((await invoke('iou-detail',who,{},'GET',{id})).statusCode,403);
+ const b=(await invoke('iou-detail','Bob',{},'GET',{id})).data.iou;assert.equal(b.amount,3.3333334);assert.deepEqual(b.split,{title:'Bills'});assert.ok(!JSON.stringify(b.history).includes('participantCount'));
+ const list=(await invoke('ious','Bob',{},'GET')).data.ious;assert.equal(list.length,1);assert.deepEqual(list[0].split,{title:'Bills'});
+ const groupId=r.data.split.groupId;
+ assert.equal((await invoke('splits','Eve',{...request,reuseGroupId:groupId,operationId:'fixture-group-operation-2'})).statusCode,403);
+ const reused=await invoke('splits','Alice',{...request,reuseGroupId:groupId,operationId:'fixture-group-operation-2',equalTotal:'12'});assert.equal(reused.statusCode,201);assert.equal(reused.data.split.groupId,groupId);assert.deepEqual(reused.data.ious.map(x=>x.amount),[4,4,4]);
+}));
+test('dispute, mutually agreed reminders, partial and recurring share',()=>isolated(async(db)=>{
+ const r=await invoke('splits','Alice',request),id=r.data.ious[0].id;
+ const detail=(who,action,extra={})=>invoke('iou-detail',who,{id,action,...extra});
+ const act=(who,action)=>invoke('iou-action',who,{id,action});
+ assert.equal((await detail('Alice','dispute_share',{text:'wrong'})).statusCode,409);
+ assert.equal((await detail('Bob','dispute_share',{text:'check rounding'})).data.iou.status,'disputed');
+ assert.equal((await act('Bob','claim_paid')).statusCode,409);
+ assert.equal((await detail('Alice','send_reminder')).statusCode,409);
+ assert.equal((await act('Alice','accept')).statusCode,409);
+ assert.equal((await act('Bob','accept')).data.status,'accepted');
+ assert.equal((await detail('Bob','set_reminder_consent',{enabled:true})).data.iou.reminderConsent.agreed,false);
+ assert.equal((await detail('Alice','send_reminder')).statusCode,409);
+ assert.equal((await detail('Alice','set_reminder_consent',{enabled:true})).data.iou.reminderConsent.agreed,true);
+ assert.equal((await detail('Alice','send_reminder')).statusCode,200);
+ assert.equal((await detail('Alice','send_reminder')).statusCode,429);
+ assert.equal((await detail('Bob','set_reminder_consent',{enabled:false})).statusCode,200);
+ assert.equal((await detail('Alice','send_reminder')).statusCode,409);
+ assert.equal((await detail('Bob','claim_partial',{amount:'1'})).statusCode,200);
+ assert.equal((await act('Bob','claim_paid')).statusCode,409);
+ assert.equal((await detail('Bob','confirm_partial')).statusCode,409);
+ const paid=(await detail('Alice','confirm_partial')).data.iou;assert.equal(paid.remainingAmount,2.3333334);assert.equal(paid.paidAmount,1);
+ assert.equal((await act('Bob','claim_paid')).statusCode,200);
+ assert.equal((await detail('Alice','set_reminder_consent',{enabled:false})).statusCode,200);
+ const done=await act('Alice','confirm_paid');assert.equal(done.statusCode,200);
+ const next=JSON.parse(db.get('iiou-mainnet:iou:'+done.data.nextIouId));assert.equal(next.status,'proposed');assert.equal(next.dueDate,'2027-02-28');assert.equal(next.split.groupId,r.data.split.groupId);assert.deepEqual(next.reminderConsent,{creator:false,counterparty:false});assert.equal(next.partialPayments.length,0);
+}));
+test('atomic batch rejects malformed index before writing any share',()=>isolated(async(db)=>{
+ db.string('iiou-mainnet:user:carol:ious','bad-index');const r=await invoke('splits','Alice',request);assert.equal(r.statusCode,503);
+ assert.equal(Object.keys(db.db).filter(k=>k.startsWith('iiou-mainnet:iou:')).length,0);
+ assert.equal(Object.keys(db.db).filter(k=>k.startsWith('iiou-mainnet:split-operation:')).length,0);
+}));
+test('precision validation',async()=>{const {piUnits,equalShares}=await import('../lib/agreement-access.js');assert.throws(()=>piUnits('1.00000001'));assert.throws(()=>equalShares('0.0000001',3));assert.deepEqual(equalShares('0.0000003',3),[1e-7,1e-7,1e-7]);});
+test('weekly counters update only on atomic group commit and accepted disputed share',()=>isolated(async(db)=>{
+ const r=await invoke('splits','Alice',request);assert.equal(r.statusCode,201);
+ const created=Object.keys(db.db).find(k=>/request-week-v1:.*:created$/.test(k));assert.equal(db.get(created),'3');
+ const retry=await invoke('splits','Alice',request);assert.deepEqual(retry.data,r.data);assert.equal(db.get(created),'3');
+ const id=r.data.ious[0].id;
+ await invoke('iou-detail','Bob',{id,action:'dispute_share',text:'Check'});
+ await invoke('iou-action','Bob',{id,action:'accept'});
+ const accepted=Object.keys(db.db).find(k=>/request-week-v1:.*:accepted$/.test(k));assert.equal(db.get(accepted),'1');
+}));
+test('lock prevents concurrent send while consent withdrawal is committing; subsequent send is denied',()=>isolated(async(db)=>{
+ const r=await invoke('splits','Alice',request),id=r.data.ious[0].id;
+ const detail=(who,action,extra={})=>invoke('iou-detail',who,{id,action,...extra});
+ await invoke('iou-action','Bob',{id,action:'accept'});
+ await detail('Bob','set_reminder_consent',{enabled:true});
+ await detail('Alice','set_reminder_consent',{enabled:true});
+ let signal,release;const signalled=new Promise(resolve=>signal=resolve),released=new Promise(resolve=>release=resolve);
+ db.beforeEval=async parts=>{if(parts.some(x=>typeof x==='string'&&x.includes('"type":"reminder_consent_withdrawn"'))){signal();await released;}};
+ const withdrawal=detail('Bob','set_reminder_consent',{enabled:false});
+ await signalled;
+ const stale=await detail('Alice','send_reminder');assert.equal(stale.statusCode,409);
+ release();assert.equal((await withdrawal).statusCode,200);assert.equal((await detail('Alice','send_reminder')).statusCode,409);
+ const stored=JSON.parse(db.get('iiou-mainnet:iou:'+id));assert.equal(stored.reminderConsent.counterparty,false);assert.equal(stored.reminders.length,0);
+}));
+test('reminder dispatch is timeline only, even when Pi notifications are enabled',async()=>{
+ const n=await import('../lib/notifications.js');
+ const prior=global.fetch;let calls=0;global.fetch=async()=>{calls++;throw Error('Network not allowed')};
+ try{assert.equal(await n.notifyAgreement({id:'i',status:'accepted',creatorUid:'alice',counterpartyUid:'bob',reminderConsent:{creator:true,counterparty:true}}, {uid:'alice'},'send_reminder'),'skipped');assert.equal(calls,0)}finally{global.fetch=prior}
+});
